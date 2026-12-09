@@ -185,8 +185,16 @@ router.post("/analyze", verifyToken, async (req, res) => {
 
     // ─── Follow-up chat (saveRecord=false) → use Gemini ─────
     if (saveRecord === false) {
-      const userPrompt = messages?.map((m) => m.content).join("\n\n") || "Follow-up question.";
-      const finalPrompt = `${systemPrompt}\n\nPatient Information:\n${userPrompt}`;
+      const chatSystemPrompt =
+        systemPrompt && !/ALL 9 sections|MOST LIKELY DIAGNOSIS:/i.test(systemPrompt)
+          ? systemPrompt
+          : `You are an oral medicine specialist AI answering a patient's follow-up questions about their oral ulcer screening results.
+Answer ONLY the patient's specific question directly, clearly, and empathetically in plain English (use short bullet points if helpful).
+Do NOT repeat or regenerate the 9-section diagnostic report.`;
+      const conversationText = (messages || [])
+        .map((m) => `${m.role === "assistant" ? "Assistant" : "Patient"}: ${m.content}`)
+        .join("\n\n") || "Follow-up question.";
+      const finalPrompt = `${chatSystemPrompt}\n\nConversation & Clinical Context:\n${conversationText}\n\nRespond directly to the patient's latest question above:`;
       const chatResult = await callGeminiChat([finalPrompt]);
       return res.json({ success: true, result: chatResult });
     }

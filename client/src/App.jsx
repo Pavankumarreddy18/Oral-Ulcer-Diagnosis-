@@ -26,6 +26,11 @@ Format:
 
 Consider: Aphthous (Minor/Major/Herpetiform), Traumatic, Herpetic, Candidal, Lichen Planus, Leukoplakia, Erythroplakia, SCC, Behcet's, Nutritional Deficiency, Drug-induced. Use plain English. Complete ALL sections.`;
 
+const CHAT_SYSTEM_PROMPT = `You are an oral medicine specialist AI answering a patient's follow-up questions about their oral ulcer screening results.
+Answer ONLY the patient's specific question directly, clearly, and empathetically in plain English (use short bullet points if helpful).
+Do NOT regenerate or repeat the 9-section diagnostic report.
+Tailor your advice to the provided diagnosis context, and include a brief reminder to consult a licensed dentist or doctor for definitive care.`;
+
 const API_BASE = import.meta.env.VITE_API_URL || 
   (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") 
     ? "http://localhost:5000" 
@@ -1208,10 +1213,18 @@ function ResultScreen({ recordId, result, patientName, imageUrl, onBack, onDashb
     const newChat = [...chat, { role: "user", content: msg }];
     setChat(newChat); setChatLoading(true);
     try {
-      const history = newChat.map(m => ({ role: m.role === "ai" ? "assistant" : "user", content: m.content }));
-      history[0] = { role: "user", content: `[Primary Analysis: ${primaryResult}]\n[Image Analysis: ${imageResult || 'None'}]\n\nQuestion: ${history[0].content}` };
+      const conversation = newChat
+        .slice(1)
+        .map(m => ({ role: m.role === "ai" ? "assistant" : "user", content: m.content }));
+      const history = [
+        {
+          role: "user",
+          content: `Patient Diagnosis Context:\n[Primary Analysis (Symptoms)]:\n${primaryResult}\n\n[Image Analysis]:\n${imageResult || "None"}`,
+        },
+        ...conversation,
+      ];
       const data = await api("/api/ulcer/analyze", "POST", {
-        messages: history, systemPrompt: SYSTEM_PROMPT,
+        messages: history, systemPrompt: CHAT_SYSTEM_PROMPT,
         symptoms: {}, patientName, saveRecord: false,
       }, sessionStorage.getItem("token"));
       setChat(prev => [...prev, { role: "ai", content: data.result || "Error." }]);
