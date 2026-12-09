@@ -392,28 +392,43 @@ router.post("/email-report", verifyToken, async (req, res) => {
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
     });
 
+    const extractPrimaryText = (val) => {
+      if (!val) return "";
+      if (typeof val === "object") return val.primary || val.image || "";
+      return String(val);
+    };
+
+    const primaryText = extractPrimaryText(record.diagnosis || record.aiResponse);
+    const diagMatch = primaryText.match(/MOST LIKELY DIAGNOSIS:\s*([^\n]+)/i);
+    const diagnosisSummary = diagMatch
+      ? diagMatch[1].replace(/\*\*/g, "").trim()
+      : (primaryText.split("\n").find((l) => l.trim()) || "See detailed report below").replace(/\*\*/g, "").trim();
+
     const formatField = (val) => {
       if (!val) return "N/A";
       if (typeof val === "object") {
         const parts = [];
-        if (val.primary) parts.push(`PRIMARY ANALYSIS (SYMPTOMS):\n${val.primary}`);
-        if (val.image) parts.push(`IMAGE-DRIVEN ANALYSIS:\n${val.image}`);
-        return parts.join("\n\n---\n\n") || "N/A";
+        if (val.primary) parts.push(`PRIMARY ANALYSIS (SYMPTOMS):\n${String(val.primary).replace(/\*\*/g, "")}`);
+        if (val.image) parts.push(`IMAGE-DRIVEN ANALYSIS:\n${String(val.image).replace(/\*\*/g, "")}`);
+        return parts.join("\n\n----------------------------------------\n\n") || "N/A";
       }
-      return String(val);
+      return String(val).replace(/\*\*/g, "");
     };
 
     const formattedReport = formatField(record.aiResponse || record.diagnosis);
 
     const htmlContent = `
-      <h2>Oral Ulcer Diagnosis Report</h2>
-      <p><strong>Patient Name:</strong> ${record.patientName}</p>
-      <p><strong>Date:</strong> ${new Date(record.createdAt).toLocaleDateString()}</p>
-      <p><strong>Risk Level:</strong> ${record.riskLevel}</p>
-      <p><strong>Urgency:</strong> ${record.urgency}</p>
-      <hr />
-      <h3>Detailed AI Report</h3>
-      <pre style="white-space: pre-wrap; font-family: sans-serif;">${formattedReport}</pre>
+      <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 720px; line-height: 1.6;">
+        <h2 style="color: #4f46e5; border-bottom: 2px solid #4f46e5; padding-bottom: 8px;">Oral Ulcer Diagnosis Report</h2>
+        <p><strong>Patient Name:</strong> ${record.patientName}</p>
+        <p><strong>Date:</strong> ${new Date(record.createdAt).toLocaleDateString()}</p>
+        <p><strong>Diagnosis:</strong> ${diagnosisSummary}</p>
+        <p><strong>Risk Level:</strong> ${record.riskLevel}</p>
+        <p><strong>Urgency:</strong> ${record.urgency}</p>
+        <hr style="border: none; border-top: 1px solid #cbd5e1; margin: 16px 0;" />
+        <h3 style="color: #0f172a;">Detailed AI Report</h3>
+        <pre style="white-space: pre-wrap; font-family: Arial, sans-serif; background: #f8fafc; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0;">${formattedReport}</pre>
+      </div>
     `;
 
     await transporter.sendMail({

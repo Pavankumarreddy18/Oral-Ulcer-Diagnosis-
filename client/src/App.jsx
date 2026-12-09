@@ -1253,7 +1253,28 @@ function ResultScreen({ recordId, result, patientName, imageUrl, onBack, onDashb
               <span className={`risk-badge ${String(meta.risk).toLowerCase()}`}>Risk: {meta.risk}</span>
               <span className="urgency-badge">Urgency: {meta.urgency}</span>
               <button className="btn-small-primary" onClick={() => generateMedicalPDF({ patientName, primaryResult, imageResult, imageUrl })} style={{ marginTop: '8px' }}>📄 Download PDF</button>
-              {recordId && <button className="btn-small-primary" onClick={() => setShowEmailDialog(true)} style={{ marginLeft: "8px", marginTop: '8px', background: "#4f46e5", border: "1px solid #4f46e5" }}>✉️ Email to Doctor</button>}
+              {recordId && (
+                <button
+                  className="btn-small-primary"
+                  onClick={() => setShowEmailDialog(true)}
+                  style={{
+                    marginLeft: "8px",
+                    marginTop: "8px",
+                    background: "#4f46e5",
+                    color: "#ffffff",
+                    border: "1px solid #4f46e5",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                  }}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                  </svg>
+                  <span>Email to Doctor</span>
+                </button>
+              )}
             </div>
             <FormattedAIReport text={primaryResult} />
           </div>
