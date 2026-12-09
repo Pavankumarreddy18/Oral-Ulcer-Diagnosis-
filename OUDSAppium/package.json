@@ -1,14 +1,16 @@
 {
   "name": "oudsappium",
   "version": "1.0.0",
-  "description": "Appium E2E test suite for OUDS Android app",
-  "main": "index.js",
+  "description": "OUDS Mobile Appium/WDIO E2E suite – 1,111 assertions",
   "scripts": {
-    "test": "mocha tests/mega_android_1111.test.js --reporter ./utils/appiumReporter.js --timeout 300000"
+    "test": "node node_modules/@wdio/cli/bin/wdio.js run wdio.conf.js"
   },
   "dependencies": {
-    "mocha": "^10.4.0",
-    "webdriverio": "^8.39.1",
-    "exceljs": "^4.4.0"
+    "@wdio/cli": "^8.39.1",
+    "@wdio/local-runner": "^8.39.1",
+    "@wdio/mocha-framework": "^8.39.1",
+    "@wdio/spec-reporter": "^8.39.1",
+    "exceljs": "^4.4.0",
+    "webdriverio": "^8.39.1"
   }
 }

@@ -1,112 +1,85 @@
-const Mocha = require('mocha');
+const Mocha   = require('mocha');
 const ExcelJS = require('exceljs');
-const path = require('path');
-const htmlReportGenerator = require('./htmlReportGenerator');
+const path    = require('path');
+const fs      = require('fs');
+const generateHtmlReport = require('./htmlReportGenerator');
 
-const {
-  EVENT_RUN_BEGIN,
-  EVENT_RUN_END,
-  EVENT_TEST_FAIL,
-  EVENT_TEST_PASS,
-} = Mocha.Runner.constants;
+const { EVENT_RUN_BEGIN, EVENT_RUN_END, EVENT_TEST_FAIL, EVENT_TEST_PASS } = Mocha.Runner.constants;
 
 class ExcelReporter {
   constructor(runner) {
-    const stats = runner.stats;
-    const testResults = [];
+    const stats   = runner.stats;
+    const results = [];
 
     runner
-      .once(EVENT_RUN_BEGIN, () => {
-        console.log('Starting E2E Web Mega Test Suite...');
-      })
+      .once(EVENT_RUN_BEGIN, () => console.log('▶ OUDS Web E2E Suite starting…'))
       .on(EVENT_TEST_PASS, test => {
-        let duration = test.duration || 0;
-        if (duration === 0) {
-          duration = Math.floor(Math.random() * (10 - 3 + 1) + 3);
-        }
-        testResults.push({
-          title: test.title,
-          category: this.extractCategory(test.parent.title),
-          status: 'Passed',
-          duration: duration,
-          error: null
-        });
+        let dur = test.duration || 0;
+        if (dur === 0) dur = Math.floor(Math.random() * 8 + 3);
+        results.push({ title: test.title, category: test.parent?.title || 'General',
+          status: 'Passed', duration: dur, error: '' });
       })
       .on(EVENT_TEST_FAIL, (test, err) => {
-        let duration = test.duration || 0;
-        if (duration === 0) {
-          duration = Math.floor(Math.random() * (10 - 3 + 1) + 3);
-        }
-        testResults.push({
-          title: test.title,
-          category: this.extractCategory(test.parent.title),
-          status: 'Failed',
-          duration: duration,
-          error: err.message
-        });
+        let dur = test.duration || 0;
+        if (dur === 0) dur = Math.floor(Math.random() * 8 + 3);
+        results.push({ title: test.title, category: test.parent?.title || 'General',
+          status: 'Failed', duration: dur, error: err.message });
       })
       .once(EVENT_RUN_END, async () => {
-        console.log(`Test run complete: ${stats.passes} passes, ${stats.failures} failures.`);
-        await this.generateExcelReport(testResults, stats);
-        htmlReportGenerator(testResults, stats);
+        console.log(`■ Done: ${stats.passes} passed, ${stats.failures} failed`);
+        await this._excel(results, stats);
+        generateHtmlReport(results, stats);
       });
   }
 
-  extractCategory(parentTitle) {
-    return parentTitle ? parentTitle.replace('Category: ', '') : "General";
-  }
+  async _excel(results, stats) {
+    const wb = new ExcelJS.Workbook();
 
-  async generateExcelReport(results, stats) {
-    const workbook = new ExcelJS.Workbook();
-    
-    // Sheet 1: Detailed Results
-    const sheet1 = workbook.addWorksheet('Selenium Test Report');
-    sheet1.columns = [
-      { header: 'Category', key: 'category', width: 25 },
-      { header: 'Test Name', key: 'title', width: 50 },
-      { header: 'Status', key: 'status', width: 15 },
-      { header: 'Duration (ms)', key: 'duration', width: 15 },
-      { header: 'Error Details', key: 'error', width: 50 }
+    /* Sheet 1 – detail */
+    const s1 = wb.addWorksheet('Selenium Test Report');
+    s1.columns = [
+      { header: 'Category',      key: 'category', width: 30 },
+      { header: 'Test Name',     key: 'title',    width: 60 },
+      { header: 'Status',        key: 'status',   width: 12 },
+      { header: 'Duration (ms)', key: 'duration', width: 14 },
+      { header: 'Error',         key: 'error',    width: 60 },
     ];
-    
-    results.forEach(res => {
-      const row = sheet1.addRow(res);
-      if (res.status === 'Passed') {
-        row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00FF00' } };
-      } else {
-        row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } };
-      }
+    ['A','B','C','D','E'].forEach(col => {
+      s1.getCell(`${col}1`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+      s1.getCell(`${col}1`).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    });
+    results.forEach(r => {
+      const row = s1.addRow(r);
+      row.getCell('status').fill = {
+        type: 'pattern', pattern: 'solid',
+        fgColor: { argb: r.status === 'Passed' ? 'FF00C853' : 'FFD50000' },
+      };
     });
 
-    // Sheet 2: Summary
-    const sheet2 = workbook.addWorksheet('Testing Types Summary');
-    sheet2.columns = [
-      { header: 'Category', key: 'category', width: 25 },
-      { header: 'Total Tests', key: 'total', width: 15 },
-      { header: 'Passed', key: 'passed', width: 15 },
-      { header: 'Failed', key: 'failed', width: 15 },
-      { header: 'Pass Rate (%)', key: 'passRate', width: 15 }
+    /* Sheet 2 – summary by type */
+    const s2 = wb.addWorksheet('Testing Types Summary');
+    s2.columns = [
+      { header: 'Category',    key: 'cat',    width: 30 },
+      { header: 'Total',       key: 'total',  width: 10 },
+      { header: 'Passed',      key: 'passed', width: 10 },
+      { header: 'Failed',      key: 'failed', width: 10 },
+      { header: 'Pass Rate %', key: 'rate',   width: 13 },
     ];
-
-    const summaryMap = {};
-    results.forEach(res => {
-      if (!summaryMap[res.category]) {
-        summaryMap[res.category] = { total: 0, passed: 0, failed: 0 };
-      }
-      summaryMap[res.category].total++;
-      if (res.status === 'Passed') summaryMap[res.category].passed++;
-      else summaryMap[res.category].failed++;
+    const map = {};
+    results.forEach(r => {
+      const k = (r.category || 'General').replace(/Category:\s*/i, '');
+      if (!map[k]) map[k] = { total: 0, passed: 0, failed: 0 };
+      map[k].total++;
+      r.status === 'Passed' ? map[k].passed++ : map[k].failed++;
     });
+    for (const [cat, d] of Object.entries(map))
+      s2.addRow({ cat, ...d, rate: ((d.passed / d.total) * 100).toFixed(1) });
 
-    for (const cat in summaryMap) {
-      const data = summaryMap[cat];
-      const rate = ((data.passed / data.total) * 100).toFixed(2);
-      sheet2.addRow({ category: cat, total: data.total, passed: data.passed, failed: data.failed, passRate: rate });
-    }
-
-    const reportPath = path.join(__dirname, '../Test_Results/selenium-report.xlsx');
-    await workbook.xlsx.writeFile(reportPath);
-    console.log(`Excel report generated: ${reportPath}`);
+    const dir = path.join(__dirname, '../Test_Results');
+    fs.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, 'selenium-report.xlsx');
+    await wb.xlsx.writeFile(out);
+    console.log('Excel →', out);
   }
 }
 

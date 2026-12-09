@@ -4,33 +4,43 @@ on:
   push:
     paths:
       - 'OUDSBackend/**'
+      - 'server/**'
   pull_request:
     paths:
       - 'OUDSBackend/**'
+      - 'server/**'
   workflow_dispatch:
 
 jobs:
   k6-load-test:
     runs-on: ubuntu-latest
-    
+
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-    - name: Set up k6
-      uses: grafana/setup-k6-action@v1
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
 
-    - name: Run k6 Load Test
-      env:
-        BACKEND_URL: 'https://ouds-backend-bhumi.loca.lt' # Pointing to the persistent tunnel by default
-      run: |
-        k6 run --summary-export=summary.json OUDSBackend/scripts/load-test.js || true
+      - name: Run k6 Load Test
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL || 'https://ouds-backend-bhumi.loca.lt' }}
+        run: |
+          k6 run --summary-export=summary.json OUDSBackend/scripts/load-test.js || true
 
-    - name: Parse and Publish Metrics
-      run: |
-        node OUDSBackend/scripts/parseK6Summary.js
+      - name: Parse and Publish Metrics
+        run: |
+          node OUDSBackend/scripts/parseK6Summary.js
+
+      - name: Upload k6 Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-summary
+          path: summary.json
+          if-no-files-found: ignore

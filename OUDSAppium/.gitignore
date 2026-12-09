@@ -1,3 +1,4 @@
 node_modules/
-Test_Results/HTML/
-Test_Results/Excel/
+Test_Results/
+.wdio-results.jsonl
+app-debug.apk

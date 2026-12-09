@@ -21,7 +21,7 @@ jobs:
 
       - name: Install Security Suite Dependencies
         working-directory: ./OUDSE2E
-        run: npm install
+        run: npm ci || npm install
 
       - name: Run Backend Security Scan
         working-directory: ./OUDSBackend
@@ -29,9 +29,16 @@ jobs:
           NODE_PATH: ${{ github.workspace }}/OUDSE2E/node_modules
         run: node scripts/generateSecuritySuite.js
 
+      - name: Append Backend Security Summary to Step Summary
+        if: always()
+        run: |
+          if [ -f OUDSBackend/Test_Results/Security/executive-summary.md ]; then
+            cat OUDSBackend/Test_Results/Security/executive-summary.md >> $GITHUB_STEP_SUMMARY
+          fi
+
       - name: Enforce Zero-Critical Security Gate
         run: |
-          CRITICAL_COUNT=$(grep -oP "Critical: \K[0-9]+" OUDSBackend/Test_Results/Security/executive-summary.md || echo "0")
+          CRITICAL_COUNT=$(grep -oP "Critical:\s*\K[0-9]+" OUDSBackend/Test_Results/Security/executive-summary.md || echo "0")
           echo "Found $CRITICAL_COUNT critical vulnerabilities in Backend."
           if [ "$CRITICAL_COUNT" -gt 0 ]; then
             echo "Security Gate Failed: Critical vulnerabilities found!"
