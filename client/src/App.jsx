@@ -1252,7 +1252,7 @@ function ResultScreen({ recordId, result, patientName, imageUrl, onBack, onDashb
               <span className="category-badge">Type: {meta.category}</span>
               <span className={`risk-badge ${String(meta.risk).toLowerCase()}`}>Risk: {meta.risk}</span>
               <span className="urgency-badge">Urgency: {meta.urgency}</span>
-              <button className="btn-small-primary" onClick={() => generateMedicalPDF({ patientName, result: primaryResult, imageUrl })} style={{ marginTop: '8px' }}>📄 Download PDF</button>
+              <button className="btn-small-primary" onClick={() => generateMedicalPDF({ patientName, primaryResult, imageResult, imageUrl })} style={{ marginTop: '8px' }}>📄 Download PDF</button>
               {recordId && <button className="btn-small-primary" onClick={() => setShowEmailDialog(true)} style={{ marginLeft: "8px", marginTop: '8px', background: "#4f46e5", border: "1px solid #4f46e5" }}>✉️ Email to Doctor</button>}
             </div>
             <FormattedAIReport text={primaryResult} />
@@ -1344,8 +1344,15 @@ function HistoryScreen({ token, user, onBack, onView }) {
       .catch(() => setLoading(false));
   }, [token]);
 
+  const getDiagnosisText = (d) => {
+    if (!d) return "";
+    if (typeof d === "string") return d;
+    if (typeof d === "object") return [d.primary, d.image].filter(Boolean).join(" — ");
+    return String(d);
+  };
+
   const filteredRecords = records.filter(r =>
-    `${r.patientName} ${r.userEmail} ${r.diagnosis}`.toLowerCase().includes(search.toLowerCase())
+    `${r.patientName} ${r.userEmail} ${getDiagnosisText(r.diagnosis)}`.toLowerCase().includes(search.toLowerCase())
   );
 
   const deleteRecord = async (id) => {
@@ -1367,19 +1374,22 @@ function HistoryScreen({ token, user, onBack, onView }) {
         <input className="history-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by patient, email, or diagnosis..." />
         {loading && <p className="history-empty">Loading...</p>}
         {!loading && filteredRecords.length === 0 && <p className="history-empty">No matching assessments found.</p>}
-        {filteredRecords.map(r => (
-          <div key={r._id} className="history-item">
-            <div className="history-item-top">
-              <span className="history-name">👤 {r.patientName}</span>
-              <span className="history-date">{new Date(r.createdAt).toLocaleDateString()}</span>
+        {filteredRecords.map(r => {
+          const previewText = getDiagnosisText(r.diagnosis);
+          return (
+            <div key={r._id} className="history-item">
+              <div className="history-item-top">
+                <span className="history-name">👤 {r.patientName}</span>
+                <span className="history-date">{new Date(r.createdAt).toLocaleDateString()}</span>
+              </div>
+              <p className="history-preview">{user?.isAdmin && r.userEmail ? `${r.userEmail} • ` : ""}{r.riskLevel ? `Risk: ${r.riskLevel} • ` : ""}{previewText.slice(0, 100)}...</p>
+              <div className="history-actions">
+                <button className="btn-small-primary" onClick={() => onView(r)}>View Report</button>
+                <button className="btn-small-danger" onClick={() => deleteRecord(r._id)}>Delete</button>
+              </div>
             </div>
-            <p className="history-preview">{user?.isAdmin && r.userEmail ? `${r.userEmail} • ` : ""}{r.riskLevel ? `Risk: ${r.riskLevel} • ` : ""}{r.diagnosis.slice(0, 100)}...</p>
-            <div className="history-actions">
-              <button className="btn-small-primary" onClick={() => onView(r)}>View Report</button>
-              <button className="btn-small-danger" onClick={() => deleteRecord(r._id)}>Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

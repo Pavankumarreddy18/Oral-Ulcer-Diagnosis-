@@ -392,16 +392,28 @@ router.post("/email-report", verifyToken, async (req, res) => {
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
     });
 
+    const formatField = (val) => {
+      if (!val) return "N/A";
+      if (typeof val === "object") {
+        const parts = [];
+        if (val.primary) parts.push(`PRIMARY ANALYSIS (SYMPTOMS):\n${val.primary}`);
+        if (val.image) parts.push(`IMAGE-DRIVEN ANALYSIS:\n${val.image}`);
+        return parts.join("\n\n---\n\n") || "N/A";
+      }
+      return String(val);
+    };
+
+    const formattedReport = formatField(record.aiResponse || record.diagnosis);
+
     const htmlContent = `
       <h2>Oral Ulcer Diagnosis Report</h2>
       <p><strong>Patient Name:</strong> ${record.patientName}</p>
       <p><strong>Date:</strong> ${new Date(record.createdAt).toLocaleDateString()}</p>
-      <p><strong>Diagnosis:</strong> ${record.diagnosis}</p>
       <p><strong>Risk Level:</strong> ${record.riskLevel}</p>
       <p><strong>Urgency:</strong> ${record.urgency}</p>
       <hr />
       <h3>Detailed AI Report</h3>
-      <pre style="white-space: pre-wrap; font-family: sans-serif;">${record.aiResponse}</pre>
+      <pre style="white-space: pre-wrap; font-family: sans-serif;">${formattedReport}</pre>
     `;
 
     await transporter.sendMail({

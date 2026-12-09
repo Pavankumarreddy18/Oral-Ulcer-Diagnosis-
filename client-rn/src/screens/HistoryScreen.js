@@ -23,24 +23,34 @@ export default function HistoryScreen({ navigation }) {
       .catch(() => setLoading(false));
   }, [userToken]);
 
+  const getDiagnosisText = (d) => {
+    if (!d) return "";
+    if (typeof d === "string") return d;
+    if (typeof d === "object") return [d.primary, d.image].filter(Boolean).join(" — ");
+    return String(d);
+  };
+
   const filteredRecords = records.filter(r =>
-    `${r.patientName} ${r.userEmail} ${r.diagnosis}`.toLowerCase().includes(search.toLowerCase())
+    `${r.patientName} ${r.userEmail} ${getDiagnosisText(r.diagnosis)}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  const renderItem = ({ item }) => (
-    <TouchableOpacity 
-      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={() => navigation.navigate('Result', { resultText: item.diagnosis })}
-    >
-      <View style={styles.cardTop}>
-        <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: fs(16) }]}>👤 {item.patientName}</Text>
-        <Text style={[styles.cardDate, { fontSize: fs(13) }]}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-      </View>
-      <Text style={[styles.cardPreview, { color: colors.textSecondary, fontSize: fs(14) }]} numberOfLines={2}>
-        {item.riskLevel ? `Risk: ${item.riskLevel} • ` : ""}{item.diagnosis}
-      </Text>
-    </TouchableOpacity>
-  );
+  const renderItem = ({ item }) => {
+    const previewText = getDiagnosisText(item.diagnosis);
+    return (
+      <TouchableOpacity 
+        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+        onPress={() => navigation.navigate('Result', { resultText: item.diagnosis, formData: { name: item.patientName } })}
+      >
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: fs(16) }]}>👤 {item.patientName}</Text>
+          <Text style={[styles.cardDate, { fontSize: fs(13) }]}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+        </View>
+        <Text style={[styles.cardPreview, { color: colors.textSecondary, fontSize: fs(14) }]} numberOfLines={2}>
+          {item.riskLevel ? `Risk: ${item.riskLevel} • ` : ""}{previewText}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
