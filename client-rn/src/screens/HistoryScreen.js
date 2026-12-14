@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api';
 import { AuthContext } from '../context/AuthContext';
 import { ThemeContext } from '../context/ThemeContext';
@@ -11,17 +13,32 @@ export default function HistoryScreen({ navigation }) {
   const { colors, isDark, fs } = useContext(ThemeContext);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-    api("/api/ulcer/records", "GET", null, userToken)
-      .then(data => { 
-        setRecords(Array.isArray(data) ? data : []); 
-        setLoading(false); 
-      })
-      .catch(() => setLoading(false));
+  const fetchRecords = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const token = userToken || (await AsyncStorage.getItem('token'));
+      const data = await api("/api/ulcer/records", "GET", null, token);
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || "Failed to load history");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [userToken]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchRecords(false);
+    }, [fetchRecords])
+  );
 
   const getDiagnosisText = (d) => {
     if (!d) return "";
@@ -78,11 +95,24 @@ export default function HistoryScreen({ navigation }) {
 
       {loading ? (
         <ActivityIndicator size="large" color="#0ea5e9" style={{ marginTop: 40 }} />
+      ) : error ? (
+        <View style={{ paddingHorizontal: 24, marginTop: 40, alignItems: 'center' }}>
+          <Text style={[styles.emptyText, { color: '#ef4444', fontSize: fs(15), marginTop: 0 }]}>{error}</Text>
+          <TouchableOpacity
+            onPress={() => fetchRecords(false)}
+            style={{ marginTop: 14, backgroundColor: '#0ea5e9', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 }}
+          >
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: fs(14) }}>Retry</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <FlatList
+          style={{ flex: 1 }}
           data={filteredRecords}
-          keyExtractor={item => item._id}
+          keyExtractor={(item, idx) => String(item._id || idx)}
           renderItem={renderItem}
+          refreshing={refreshing}
+          onRefresh={() => fetchRecords(true)}
           contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 20 }]}
           ListEmptyComponent={
             <Text style={[styles.emptyText, { fontSize: fs(15) }]}>No matching assessments found.</Text>

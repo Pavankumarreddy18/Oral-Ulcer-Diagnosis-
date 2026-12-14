@@ -319,7 +319,7 @@ Example Format:
 
     const record = await PatientRecord.create({
       patientName: patientName || "Anonymous",
-      symptoms: symptoms || {},
+      symptoms: cleanSymptoms,
       diagnosis: result,
       aiResponse: result,
       riskLevel: riskLevel,
@@ -350,7 +350,9 @@ Example Format:
 router.get("/records", verifyToken, async (req, res) => {
   try {
     const filter = req.user.isAdmin ? {} : { user: req.user.id };
-    const records = await PatientRecord.find(filter).sort({ createdAt: -1 });
+    const records = await PatientRecord.find(filter)
+      .select("-symptoms.image -aiResponse")
+      .sort({ createdAt: -1 });
     res.json(records);
   } catch (error) {
     console.error("Records error:", error);
