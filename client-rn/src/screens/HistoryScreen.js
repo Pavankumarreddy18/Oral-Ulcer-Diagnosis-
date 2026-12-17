@@ -56,7 +56,7 @@ export default function HistoryScreen({ navigation }) {
     return (
       <TouchableOpacity 
         style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={() => navigation.navigate('Result', { resultText: item.diagnosis, formData: { name: item.patientName } })}
+        onPress={() => navigation.navigate('Result', { resultText: item.diagnosis, formData: { name: item.patientName }, recordId: item._id })}
       >
         <View style={styles.cardTop}>
           <Text style={[styles.cardTitle, { color: colors.textPrimary, fontSize: fs(16) }]}>👤 {item.patientName}</Text>

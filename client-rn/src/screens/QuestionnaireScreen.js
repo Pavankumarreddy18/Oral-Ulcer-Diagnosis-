@@ -94,7 +94,11 @@ HAS ATTACHED PHOTO: ${f.image ? "YES" : "No"}
       
       const response = await api('/api/ulcer/analyze', 'POST', payload, token);
       
-      navigation.navigate('Result', { resultText: response.result || 'No diagnosis provided.', formData });
+      navigation.navigate('Result', {
+        resultText: response.result || 'No diagnosis provided.',
+        formData,
+        recordId: response.record?._id,
+      });
     } catch (error) {
       Alert.alert('Error', error.message || 'Failed to submit diagnosis');
     } finally {

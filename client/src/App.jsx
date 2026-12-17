@@ -1490,6 +1490,7 @@ export default function App() {
   const [currentStep, setCurrentStep] = useState(1);
   const [form, setForm] = useState(INIT);
   const [result, setResult] = useState(null);
+  const [lastRecordId, setLastRecordId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [viewRecord, setViewRecord] = useState(null);
 
@@ -1538,7 +1539,7 @@ HAS ATTACHED PHOTO: ${f.image ? "YES" : "No"}
   };
 
   const analyze = async () => {
-    setLoading(true); setResult(null);
+    setLoading(true); setResult(null); setLastRecordId(null);
     try {
       const data = await api("/api/ulcer/analyze", "POST", {
         messages: [{ role: "user", content: `Analyze this patient data:\n\n${buildPrompt()}` }],
@@ -1547,7 +1548,7 @@ HAS ATTACHED PHOTO: ${f.image ? "YES" : "No"}
         patientName: form.patientName || "Anonymous",
         image: form.image || null,
       }, token);
-      if (data.result) { setResult(data.result); setScreen("result"); }
+      if (data.result) { setResult(data.result); setLastRecordId(data.record?._id || null); setScreen("result"); }
       else alert(data.error || data.msg || "Analysis failed.");
     } catch (err) { alert(err.message || "Server error."); }
     setLoading(false);
@@ -1638,7 +1639,7 @@ HAS ATTACHED PHOTO: ${f.image ? "YES" : "No"}
   );
 
   if (screen === "result") return (
-    <ResultScreen result={result} patientName={form.patientName} imageUrl={form.image} onBack={() => { setScreen("assessment"); setCurrentStep(TOTAL); }} onDashboard={() => setScreen("dashboard")} />
+    <ResultScreen recordId={lastRecordId} result={result} patientName={form.patientName} imageUrl={form.image} onBack={() => { setScreen("assessment"); setCurrentStep(TOTAL); }} onDashboard={() => setScreen("dashboard")} />
   );
 
   // Assessment steps
